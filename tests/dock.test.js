@@ -270,7 +270,15 @@ test("past the middle a hint shows on the other edge, and let go there the tab s
   // on the left the tray opens to the right, its chips in the mirrored order
   const css = win.document.getElementById("kd-style").textContent;
   assert.match(css, /\.kd-left \.kd-rail\{left:0;flex-direction:row-reverse;transform:translateX\(calc\(-100% \+ 44px\)\)\}/);
-  assert.match(css, /\.kd-left \.kd-tray\{flex-direction:row-reverse;/);
+  assert.match(css, /\.kd-left \.kd-tray\{flex-direction:row-reverse[;}]/);
+  // open, the tab and the tray are one shape: the tray as tall as the tab, square, lined above and below only,
+  // and one drop-shadow on the rail instead of a box-shadow on each
+  const tray = css.match(/\.kd-tray\{[^}]*\}/)[0];
+  assert.match(tray, /height:58px/);
+  assert.match(tray, /border-left:0;border-right:0;border-radius:0/);
+  assert.doesNotMatch(css, /\.kd-(left|right) \.kd-tray\{[^}]*border/);
+  assert.match(css, /\.kd-rail\{[^}]*filter:drop-shadow\(/);
+  assert.doesNotMatch(tray + css.match(/\.kd-pill\{[^}]*\}/)[0], /box-shadow/);
   assert.match(css, /\.kd-hint\{[^}]*animation:kd-pulse/);
   // and back
   drag(win, 10, 509, [[300, 509]]);
