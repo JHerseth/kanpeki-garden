@@ -245,9 +245,9 @@ test("a view not laid out yet (0 x 0) when the garden opens folded: the first fr
 
 test("closing the garden stops listening for resizes", () => {
   const { win, root } = open({}, UPRIGHT);
-  assert.strictEqual(win.on.resize.length, 1);
+  assert.strictEqual(win.on.resize.length, 2);             // the garden's, and the edge dock's (dock.js)
   byClass(root, "kg-close")[0].click();
-  assert.strictEqual(win.on.resize.length, 0);
+  assert.strictEqual(win.on.resize.length, 1);
   win.turn(...SIDEWAYS);                             // nothing left to run
 });
 

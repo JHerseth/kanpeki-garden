@@ -14,9 +14,9 @@
                                         KG_SIGN: the signpost's frame, which the shop doesn't sell,
                                         KG_REMOVED: {key: [name, English name, price]} for items taken out of the shop
     art/removed/<key>.png        the crops of those items, kept as a backup (rewritten only if their pixels change)
-    media/_garden.js             catalog.js + KG_VERSION + garden.js, the file the card templates load
+    media/_garden.js             catalog.js + KG_VERSION + dock.js + garden.js, the file the card templates load
 
-    python scripts/build_assets.py --js   # only rebuild _garden.js after editing garden.js
+    python scripts/build_assets.py --js   # only rebuild _garden.js after editing garden.js or dock.js
 
 Either build's _garden.js says KG_VERSION = "dev"; scripts/release.py stamps a release's version in (VERSION_DEV).
 
@@ -509,14 +509,16 @@ def save_png(im, path):
     return True
 
 
-# The bundle's version line, between catalog.js and garden.js; scripts/release.py replaces it with a release's
+# The bundle's version line, after catalog.js; scripts/release.py replaces it with a release's
 VERSION_DEV = '// KG_VERSION: the release this file was built for, or "dev" for a local build\nvar KG_VERSION = "dev";\n'
 
 
 def bundle_js():
-    """_garden.js's text: catalog.js, VERSION_DEV and garden.js, in ASCII."""
-    catalog, garden = (open(os.path.join(OUT, f), encoding="utf-8").read() for f in ("catalog.js", "garden.js"))
-    js = "\n".join([catalog, VERSION_DEV, garden])
+    """_garden.js's text: catalog.js, VERSION_DEV, dock.js (the edge dock, which garden.js puts its chip in) and
+    garden.js, in ASCII."""
+    catalog, dock, garden = (open(os.path.join(OUT, f), encoding="utf-8").read()
+                             for f in ("catalog.js", "dock.js", "garden.js"))
+    js = "\n".join([catalog, VERSION_DEV, dock, garden])
     # ASCII only (Japanese as \u escapes): servers may send the file without a charset
     return "".join(c if ord(c) < 128 else "\\u%04x" % ord(c) for c in js)
 

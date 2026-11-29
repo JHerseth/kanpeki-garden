@@ -4,6 +4,11 @@
  *     <div id="kg" data-kg="garden" data-card="{{CardID}}"></div>
  *     <script src="_garden.js"></script>
  * data-kg="garden": coin chip that opens the garden; "toast": only a short "+1" on the card.
+ * The chip sits in the edge dock (dock.js, built in ahead of this file): a tab on the screen's edge that the player
+ * can drag, whose tray slides out with the chip on a tap; a paying card peeks the chip out with its +1 for PEEK_MS.
+ * The dock may hold another game's chip too; the garden's is nearest the tab. While the garden is open the dock is
+ * hidden (cover). The settings' 「タブを もとの ばしょに」 puts the tab back where it started. data-dock="off": the chip
+ * sits in the screen's bottom-right corner instead, as it did before the dock.
  * data-lang="en": every text in English, item names too (TEXT.en); without it, or with any other value, Japanese.
  * The save is the same in both, so a template can switch at any time.
  * data-dev="1" (only in a test profile's templates, never in the ones the player studies with): the garden's
@@ -79,7 +84,7 @@
  * itself and opens again after (setPlacing).
  *
  * Built by scripts/build_assets.py, which puts KG_CATALOG / KG_ATLAS / KG_SCALE / KG_REMOVED in front of this file,
- * and KG_VERSION: "dev", or the release's version (e.g. "1.2.0") that scripts/release.py stamps in.
+ * KG_VERSION: "dev", or the release's version (e.g. "1.2.0") that scripts/release.py stamps in, and dock.js.
  */
 (function () {
   "use strict";
@@ -155,6 +160,9 @@
       openResting: "にわを ひらく（おやすみ中）",
       resting: "おやすみ中",
       toast: function (n) { return "¤ +1（" + n + "）"; },
+      // the edge dock's tab (dock.js), which holds the chip, and the settings' button that puts it back
+      dockTab: "にわの タブ",
+      dockReset: "タブを もとの ばしょに",
       // the top bar and the map
       garden: "にわ",
       maps: ["わたしのにわ", "かわべの はらっぱ", "たきの たかだい"],      // MAPS' names, in its order
@@ -225,6 +233,8 @@
       openResting: "Open the garden (on vacation)",
       resting: "On vacation",
       toast: function (n) { return "¤ +1 (" + n + ")"; },
+      dockTab: "Garden tab",
+      dockReset: "Put the tab back",
       garden: "Garden",
       maps: ["My garden", "Riverside meadow", "Waterfall plateau"],
       settings: "Settings",
@@ -925,6 +935,8 @@
   }
 
   // ---- card chip -------------------------------------------------------------------------------
+  // a paying card shows the chip, with its +1, out of the edge dock for this long
+  var PEEK_MS = 2500;
   function mount(slot) {
     if (!slot || slot.dataset.kgMounted) return;
     slot.dataset.kgMounted = "1";
@@ -958,11 +970,26 @@
       var plus = el("span", "kg-plus", "+1");
       chip.append(plus);
     }
+    var dock = dockOf(slot), tab = null;
     chip.addEventListener("click", function (ev) {
       ev.stopPropagation();
-      openGarden(slot, function (s) { n.textContent = String(s.coins); showVacation(s); }, dev);
+      if (tab) tab.cover(true);
+      openGarden(slot, function (s) {
+        n.textContent = String(s.coins);
+        showVacation(s);
+        if (tab) tab.cover(false);
+      }, dev);
     });
-    slot.append(chip);
+    if (!dock) { slot.append(chip); return; }
+    // in the edge dock's tray, nearest the tab; a paying card peeks it out with its +1
+    tab = dock.attach({ id: "kanpeki-garden", chip: chip, order: 0, label: T.dockTab, slot: slot });
+    if (res.gained) tab.peek(PEEK_MS);
+  }
+  /** The edge dock (dock.js, built in ahead of this file) the slot's chip goes in, or null for the corner chip:
+   *  with data-dock="off", or without the dock. */
+  function dockOf(slot) {
+    var d = window.EdgeDock;
+    return slot.dataset.dock !== "off" && d && typeof d.attach === "function" ? d : null;
   }
 
   // ---- garden overlay ----------------------------------------------------------------------------
@@ -1014,6 +1041,14 @@
     vacBtn.append(el("span", null, T.vacation), el("span", "kg-switch"));
     vacBtn.disabled = !!s.locked;
     panel.append(head, prefList, stillNote, vacBtn);
+    // the edge dock's tab back to its first place, for a tab dragged somewhere it's in the way; with the dock only
+    var dock = dockOf(slot);
+    if (dock) {
+      var dockBtn = el("button", "kg-btn kg-dock-reset", T.dockReset);
+      dockBtn.type = "button";
+      dockBtn.addEventListener("click", function () { dock.reset(); });
+      panel.append(dockBtn);
+    }
     // test controls, on a dev slot only: coins without reviews (not counted in earned), 150 free plants, and the
     // day moved back or on; the label shows the offset, and a tap on it resets it
     if (dev) {
@@ -2315,6 +2350,8 @@
     ".kg-prefs:empty{display:none}",
     ".kg-note{margin:-2px 2px 0;font-size:12px}",
     ".kg-ver{margin:0 2px;font-size:11px;text-align:right;opacity:.5}",     // the version: small and quiet
+    // AnkiDroid styles a <button> of its own: the box pinned
+    ".kg-dock-reset{align-self:flex-start;margin:0;box-sizing:border-box;-webkit-appearance:none;appearance:none}",
     // a switch row: the knob goes right and the track turns green while it's on (night blue for vacation)
     ".kg-opt{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;",
     "padding:6px 10px 6px 12px;color:var(--kg-ink);background:#fffaf0;border:2px solid var(--kg-paper-2);border-radius:6px;",
