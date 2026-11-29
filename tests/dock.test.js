@@ -359,6 +359,113 @@ test("a paying card peeks the chip out with its +1 for 2.5 s, then tucks it back
   assert.ok(!isOpen(third.win));
 });
 
+test("two games paying on one card peek together, in either order, out until the later end", () => {
+  for (const first of ["garden", "other"]) {
+    let win, other, left;
+    const events = [];
+    const listen = (h) => h.on((type, w) => events.push([type, w.rect.left]));
+    if (first === "garden") {
+      ({ win } = card(stored3({}), { card: 5 }));               // the garden's 2500 ms peek, from 0
+      win.wait(1000);
+      other = otherGame(win, 10);
+      listen(other.handle);
+      rail(win).offsetWidth = 200;                             // wider with both chips out
+      other.handle.peek(3700);                                 // to 4700
+      left = 3700;                                             // from now; the garden's end, 2500, 1500 from now
+    } else {
+      win = page(stored3({}), { now: NOW, screen: UPRIGHT, dock: false });
+      other = otherGame(win, 10);
+      listen(other.handle);
+      rail(win).offsetWidth = 120;
+      other.handle.peek(3700);                                 // to 3700
+      win.wait(1000);
+      rail(win).offsetWidth = 200;
+      mountOn(win, 5);                                         // the garden's 2500 ms peek joins it, to 3500
+      left = 2700;                                             // from now; the garden's end 2500 from now
+    }
+    const items = byClass(one(win.document.body, "kd-tray"), "kd-item");
+    assert.deepStrictEqual(items.map((b) => b.children[0].className.split(" ")[0]), ["kg-chip", "other-chip"], first);
+    assert.deepStrictEqual(items.map((b) => b.classList.contains("kd-peeking")), [true, true], first + ": both show");
+    assert.ok(one(items[0], "kg-plus"), first + ": the garden's +1");
+    assert.ok(isOpen(win) && rail(win).classList.contains("kd-peek"));
+    assert.deepStrictEqual(other.handle.where().rect.left, 360 - 200 + 16, first + ": the wider peek");
+    const shorter = first === "garden" ? 1500 : 2500;
+    win.wait(shorter + 100);                                   // the garden's end has passed
+    assert.ok(isOpen(win), first + ": still out for the later end");
+    assert.deepStrictEqual(items.map((b) => b.classList.contains("kd-peeking")), [true, true], first);
+    win.wait(left - shorter - 101);
+    assert.ok(isOpen(win), first);
+    win.wait(1);
+    assert.ok(!isOpen(win), first);
+    win.wait(300);
+    assert.ok(!rail(win).classList.contains("kd-peek"), first);
+    // one "settled" per change, after each slide; nothing when the shorter peek ended
+    const types = events.map((e) => e[0]);
+    assert.deepStrictEqual(types,
+      first === "garden" ? ["peek", "settled", "close", "settled"] : ["peek", "settled", "peek", "settled", "close", "settled"],
+      first);
+    assert.strictEqual(events[events.length - 3][1], 360 - 200 + 16, first + ": settled with the wider peek");
+  }
+});
+
+test("a peek again from the same game keeps it out until the later end; detaching one leaves the other's", () => {
+  const { win } = card(stored3({}));
+  const other = otherGame(win, 10);
+  other.handle.peek(1000);
+  win.wait(200);
+  other.handle.peek(500);                                    // ends at 700: the 1000 still holds
+  win.wait(799);
+  assert.ok(isOpen(win));
+  win.wait(1);
+  assert.ok(!isOpen(win));
+  win.wait(300);
+  other.handle.peek(1000);
+  win.wait(500);
+  other.handle.peek(3000);                                   // to 3500 from that peek's start
+  win.wait(2999);
+  assert.ok(isOpen(win));
+  win.wait(1);
+  assert.ok(!isOpen(win));
+  // the garden's chip and the other's out together; the other leaves: the garden's stays out, alone
+  win.wait(300);
+  const third = card(stored3({}), { card: 5 });
+  const o2 = otherGame(third.win, 10);
+  o2.handle.peek(1000);
+  o2.handle.detach();
+  assert.ok(isOpen(third.win));
+  const items = byClass(one(third.win.document.body, "kd-tray"), "kd-item");
+  assert.deepStrictEqual(items.map((b) => b.classList.contains("kd-peeking")), [true]);
+  third.win.wait(2500);
+  assert.ok(!isOpen(third.win));
+});
+
+test("a game detaching while a closed peek slides in says nothing: no new \"peek\"", () => {
+  const { win } = card(stored3({}));
+  const other = otherGame(win, 10);
+  const third = win.EdgeDock.attach({ id: "third", chip: win.document.createElement("button"), order: 20 });
+  const events = [];
+  other.handle.on((type, w) => events.push([type, w.open]));
+  other.handle.peek(500);
+  third.peek(500);
+  win.wait(500);
+  assert.ok(!isOpen(win));
+  assert.ok(rail(win).classList.contains("kd-peek"), "sliding in");
+  events.length = 0;
+  win.wait(100);                                             // 600 ms: still sliding in
+  third.detach();
+  assert.deepStrictEqual(events, []);
+  win.wait(300);
+  assert.deepStrictEqual(events, [["settled", false]], "only the close's own, once its slide is done");
+  assert.ok(!rail(win).classList.contains("kd-peek"));
+  // a tap during a peek opens the tray, and the peek's timers no longer close it
+  other.handle.peek(1000);
+  tap(win);
+  win.wait(1000);
+  assert.ok(isOpen(win), "open: 5 s, not the peek's 1");
+  win.wait(4000);
+  assert.ok(!isOpen(win));
+});
+
 test("with reduced motion a peek still shows, and tucks back at once", () => {
   const { win } = card(stored3({}), { card: 5, reduceMotion: true });
   assert.ok(isOpen(win));
