@@ -439,6 +439,33 @@ test("a peek again from the same game keeps it out until the later end; detachin
   assert.ok(!isOpen(third.win));
 });
 
+test("a game detaching while a closed peek slides in says nothing: no new \"peek\"", () => {
+  const { win } = card(stored3({}));
+  const other = otherGame(win, 10);
+  const third = win.EdgeDock.attach({ id: "third", chip: win.document.createElement("button"), order: 20 });
+  const events = [];
+  other.handle.on((type, w) => events.push([type, w.open]));
+  other.handle.peek(500);
+  third.peek(500);
+  win.wait(500);
+  assert.ok(!isOpen(win));
+  assert.ok(rail(win).classList.contains("kd-peek"), "sliding in");
+  events.length = 0;
+  win.wait(100);                                             // 600 ms: still sliding in
+  third.detach();
+  assert.deepStrictEqual(events, []);
+  win.wait(300);
+  assert.deepStrictEqual(events, [["settled", false]], "only the close's own, once its slide is done");
+  assert.ok(!rail(win).classList.contains("kd-peek"));
+  // a tap during a peek opens the tray, and the peek's timers no longer close it
+  other.handle.peek(1000);
+  tap(win);
+  win.wait(1000);
+  assert.ok(isOpen(win), "open: 5 s, not the peek's 1");
+  win.wait(4000);
+  assert.ok(!isOpen(win));
+});
+
 test("with reduced motion a peek still shows, and tucks back at once", () => {
   const { win } = card(stored3({}), { card: 5, reduceMotion: true });
   assert.ok(isOpen(win));

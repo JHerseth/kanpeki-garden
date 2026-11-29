@@ -235,6 +235,8 @@
     if (!ui || ui.root.hidden) return;
     clearTimeout(timer);
     clearTimeout(tuck);
+    peekTimers.forEach(clearTimeout);
+    peekTimers = [];
     unpeek();
     state = "open";
     ui.rail.classList.add("kd-out");
@@ -377,7 +379,8 @@
     a.box.remove();
     a.dead = true;
     if (items.length) refresh(); else if (!keep) teardown();
-    if (p >= 0 && peeking.length && ui) changed("peek", true);     // the others still out, the tray narrower
+    // the others still out, the tray narrower (not once the peek has closed and is only sliding in)
+    if (p >= 0 && peeking.length && ui && state === "peek") changed("peek", true);
   }
   /** The drawn part of the tab where it will be once the tray's slide is done (see where()). The rail is the tab and
    *  the tray side by side, against the edge: closed, only the tab is on the screen; out, all of it, offsetWidth
