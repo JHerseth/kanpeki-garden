@@ -1,4 +1,4 @@
-// A tiny fake DOM and localStorage to run catalog.js + garden.js (as the _garden.js bundle does) in node.
+// A tiny fake DOM and localStorage to run catalog.js + dock.js + garden.js (as the _garden.js bundle does) in node.
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
@@ -6,6 +6,7 @@ const vm = require("node:vm");
 
 const DIR = path.join(__dirname, "..");
 const CATALOG = fs.readFileSync(path.join(DIR, "catalog.js"), "utf8");
+const DOCK = fs.readFileSync(path.join(DIR, "dock.js"), "utf8");
 const GARDEN = fs.readFileSync(path.join(DIR, "garden.js"), "utf8");
 const KEY = "kanpekikun-garden-2";           // the save, v: 3 (the key is from v: 2)
 const OLD_KEY = "kanpekikun-garden";         // v: 1's, left as it was
@@ -29,15 +30,16 @@ class Node {
   }
   get textContent() { return this.text + this.children.map((c) => c.textContent).join(""); }
   set textContent(v) { this.text = String(v); this.children = []; }
-  append(...ns) { for (let n of ns) { if (typeof n !== "object") n = Object.assign(new Node("#text"), { text: n }); n.parent = this; this.children.push(n); } }
+  /** As the page's: a node already somewhere moves here, to the end. */
+  append(...ns) { for (let n of ns) { if (typeof n !== "object") n = Object.assign(new Node("#text"), { text: n }); n.remove(); n.parent = this; this.children.push(n); } }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); this.parent = null; }
   get isConnected() { let n = this; while (n.parent) n = n.parent; return n.tagName === "#document"; }
   setAttribute(k, v) { this.attrs[k] = v; }
   /** how: each listener's options, e.g. { passive: true }. */
   addEventListener(t, f, o) { (this.on[t] = this.on[t] || []).push(f); if (o) this.how.set(f, o); }
   removeEventListener(t, f) { this.on[t] = (this.on[t] || []).filter((g) => g !== f); }
-  /** Fire event type t's listeners, as the page would. */
-  fire(t) { (this.on[t] || []).forEach((f) => f({ type: t, target: this })); }
+  /** Fire event type t's listeners, as the page would; ev: more of the event (clientX, pointerId, ...). */
+  fire(t, ev) { (this.on[t] || []).forEach((f) => f(Object.assign({ type: t, target: this, stopPropagation() {} }, ev))); }
   click() { (this.on.click || []).forEach((f) => f({ stopPropagation() {}, target: this })); }
   closest() { return null; }
   setPointerCapture() {}
@@ -72,7 +74,9 @@ class Node {
  *  Animation frames wait in win.frames ({id: callback}) until win.tick(ms) runs them, as at time ms;
  *  document.hidden is the page's visibility (fire "visibilitychange" on the document after changing it).
  *  Timeouts wait in win.timers ({id: {f, at}}) until win.wait(ms) moves the page's timer clock (win.clock) on by
- *  ms and runs those due by then, in order. */
+ *  ms and runs those due by then, in order. win.innerWidth / innerHeight: opts.screen's, or 400 x 300.
+ *  MutationObservers see nothing by themselves: win.mutate() calls every observing one, as a change to the page would.
+ *  opts.dock: false leaves dock.js out (garden.js on its own). */
 function page(stored, opts = {}) {
   const doc = new Node("#document");
   const html = new Node("html"), head = new Node("head"), body = new Node("body");
@@ -95,7 +99,15 @@ function page(stored, opts = {}) {
     requestAnimationFrame(f) { win.frames[win.nextFrame] = f; return win.nextFrame++; },
     cancelAnimationFrame(id) { delete win.frames[id]; },
     tick(ms) { const fs = Object.values(win.frames); win.frames = {}; fs.forEach((f) => f(ms)); },
-    MutationObserver: class { observe() {} disconnect() {} },
+    observers: [],
+    MutationObserver: class {
+      constructor(f) { this.f = f; }
+      observe() { win.observers.push(this); }
+      disconnect() { win.observers = win.observers.filter((o) => o !== this); }
+    },
+    mutate() { win.observers.slice().forEach((o) => o.f([])); },
+    get innerWidth() { return (win.screen || [400, 300])[0]; },
+    get innerHeight() { return (win.screen || [400, 300])[1]; },
     timers: {}, nextTimer: 1, clock: 0,
     setTimeout(f, ms) { win.timers[win.nextTimer] = { f, at: win.clock + (ms || 0) }; return win.nextTimer++; },
     clearTimeout(id) { delete win.timers[id]; },
@@ -125,6 +137,7 @@ function page(stored, opts = {}) {
   }
   vm.runInContext(CATALOG, win);
   if (opts.edit) opts.edit(win);
+  if (opts.dock !== false) vm.runInContext(DOCK, win);
   vm.runInContext(opts.src ? opts.src(GARDEN) : GARDEN, win);
   return win;
 }
@@ -159,8 +172,14 @@ function openGarden(win, card, data) {
   Object.assign(slot.dataset, data);
   win.document.body.append(slot);
   win.KanpekiGarden.mount(slot);
-  slot.all((n) => n.classList.contains("kg-chip"))[0].click();
+  chipOf(win).click();
   return win.document.body.all((n) => n.classList.contains("kg-root"))[0];
+}
+
+/** The garden's chip on the page: in the edge dock, or in its slot (data-dock="off"); the last one mounted. */
+function chipOf(win) {
+  const chips = win.document.body.all((n) => n.classList.contains("kg-chip"));
+  return chips[chips.length - 1];
 }
 
 /** Tap the gear in an open garden's top bar; returns the settings panel. */
@@ -169,4 +188,4 @@ function openSettings(root) {
   return root.all((n) => n.classList.contains("kg-panel"))[0];
 }
 
-module.exports = { KEY, OLD_KEY, Node, page, openGarden, openSettings, unsoldEdit };
+module.exports = { KEY, OLD_KEY, DOCK, Node, page, openGarden, openSettings, chipOf, unsoldEdit };
