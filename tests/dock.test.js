@@ -278,7 +278,7 @@ test("past the middle a hint shows on the other edge, and let go there the tab s
   assert.match(tray, /border-left:0;border-right:0;border-radius:0/);
   assert.doesNotMatch(css, /\.kd-(left|right) \.kd-tray\{[^}]*border/);
   assert.match(css, /\.kd-rail\{[^}]*filter:drop-shadow\(/);
-  assert.doesNotMatch(tray + css.match(/\.kd-pill\{[^}]*\}/)[0], /box-shadow/);
+  assert.doesNotMatch(tray + css.match(/\.kd-pill\{position:relative[^}]*\}/)[0], /box-shadow/);
   assert.match(css, /\.kd-hint\{[^}]*animation:kd-pulse/);
   // and back
   drag(win, 10, 509, [[300, 509]]);
