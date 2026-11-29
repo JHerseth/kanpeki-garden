@@ -16,7 +16,7 @@
     art/removed/<key>.png        the crops of those items, kept as a backup (rewritten only if their pixels change)
     media/_garden.js             catalog.js + KG_VERSION + dock.js + garden.js, the file the card templates load
 
-    python scripts/build_assets.py --js   # only rebuild _garden.js after editing garden.js
+    python scripts/build_assets.py --js   # only rebuild _garden.js after editing garden.js or dock.js
 
 Either build's _garden.js says KG_VERSION = "dev"; scripts/release.py stamps a release's version in (VERSION_DEV).
 

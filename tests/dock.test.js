@@ -60,7 +60,7 @@ function otherGame(win, order = 1) {
   chip.className = "other-chip";
   const heard = [];
   const handle = win.EdgeDock.attach({ id: "other", chip, order, label: "Other" });
-  handle.on((type, where) => heard.push([type, where.side, where.open]));
+  handle.on((type, where) => { if (type !== "settled") heard.push([type, where.side, where.open]); });
   return { handle, chip, heard };
 }
 const placeOf = (stored) => JSON.parse(stored[PLACE_KEY]);
@@ -111,15 +111,102 @@ test("a tap opens the tray and another closes it; it closes by itself after 5 s"
   assert.strictEqual(tabOf(win).attrs["aria-expanded"], "false");
 });
 
-test("a tap elsewhere on the card closes the tray; one on the dock doesn't", () => {
-  const { win, slot } = card(stored3({}));
-  const outside = () => (win.document.on.pointerdown || []);
+test("a tap elsewhere closes the tray and is swallowed by the veil: none of it reaches the card", () => {
+  const { win } = card(stored3({}));
+  const veil = one(win.document.body, "kd-veil");
+  assert.ok(veil.hidden, "no veil while the tray is in");
+  assert.ok(docks(win)[0].classList.contains("tappable"), "AnkiDroid's mark: not a tap on the card");
   tap(win);
-  outside().forEach((f) => f({ target: one(win.document.body, "kd-tray") }));
-  assert.ok(isOpen(win));
-  outside().forEach((f) => f({ target: slot }));
+  assert.ok(!veil.hidden);
+  const stopped = [];
+  const ev = (t) => ({ pointerId: 2, clientX: 100, clientY: 100, cancelable: true,
+    stopPropagation() { stopped.push(t); }, preventDefault() { stopped.push(t + " default"); } });
+  veil.fire("pointerdown", ev("pointerdown"));
   assert.ok(!isOpen(win));
-  assert.strictEqual(outside().length, 0, "stops listening once closed");
+  assert.ok(!veil.hidden, "kept until the tap is over");
+  veil.fire("pointerup", ev("pointerup"));
+  assert.ok(!veil.hidden);
+  veil.fire("click", ev("click"));
+  assert.ok(veil.hidden);
+  assert.deepStrictEqual(stopped, ["pointerdown", "pointerdown default", "pointerup", "click"]);
+  // the dock's root keeps touches and clicks from the page's own listeners, the veil's among them
+  for (const t of ["touchstart", "touchmove", "touchend", "click"]) assert.ok(docks(win)[0].on[t].length, t);
+  // without a click after the finger is up, the veil goes a moment later
+  tap(win);
+  veil.fire("pointerdown", ev("pointerdown"));
+  veil.fire("pointerup", ev("pointerup"));
+  win.wait(500);
+  assert.ok(veil.hidden);
+  // under the tab and tray, over the whole page
+  const css = win.document.getElementById("kd-style").textContent;
+  assert.match(css, /\.kd-veil\{position:fixed;left:0;top:0;right:0;bottom:0;z-index:8999;/);
+  assert.match(css, /\.kd-rail\{position:fixed;z-index:9000;/);
+});
+
+test("where().rect is where the tab will be once the slide is done; \"settled\" comes when it is", () => {
+  const { win } = card(stored3({}));
+  vm.runInContext(DOCK, win);
+  const h = win.EdgeDock.attach({ id: "other", chip: win.document.createElement("button"), order: 1 });
+  const heard = [];
+  h.on((type, w) => heard.push([type, w.rect.left, w.rect.top]));
+  rail(win).offsetWidth = 150;                                // the rail laid out: the tab and the tray
+  assert.deepStrictEqual({ ...h.where().rect }, { left: 332, top: 670, right: 360, bottom: 728, width: 28, height: 58 });
+  tap(win);
+  assert.deepStrictEqual(heard, [["open", 360 - 150 + 16, 670]], "open: beside the tray at once, not mid-slide");
+  win.wait(299);
+  assert.strictEqual(heard.length, 1);
+  win.wait(1);
+  assert.deepStrictEqual(heard[1], ["settled", 226, 670]);
+  tap(win);
+  assert.deepStrictEqual(heard[2], ["close", 332, 670]);
+  // on the left: flush with the edge closed, beside the tray open
+  drag(win, 350, 699, [[20, 400]]);
+  assert.deepStrictEqual(heard.slice(-1), [["move", 0, 371]]);
+  win.wait(300);
+  assert.deepStrictEqual(heard.slice(-1), [["settled", 0, 371]]);
+  tap(win);
+  assert.deepStrictEqual(heard.slice(-1)[0], ["open", 150 - 44, 371]);
+  // a drag along the edge doesn't slide: settled at once; nor does reset()
+  tap(win);
+  heard.length = 0;
+  drag(win, 10, 400, [[10, 300]]);
+  assert.deepStrictEqual(heard.map((x) => x[0]), ["move", "settled"]);
+  // a resize that leaves the tab where it was says nothing; one that moves it says so
+  heard.length = 0;
+  win.turn(360, 740);
+  assert.deepStrictEqual(heard, []);
+  win.turn(...SIDEWAYS);
+  assert.deepStrictEqual(heard.map((x) => x[0]), ["move", "settled"]);
+  // with reduced motion "settled" comes straight after
+  const still = card(stored3({}), { reduceMotion: true });
+  const types = [];
+  still.win.EdgeDock.attach({ id: "x", chip: still.win.document.createElement("button") }).on((t) => types.push(t));
+  tap(still.win);
+  assert.deepStrictEqual(types, ["open", "settled"]);
+});
+
+test("closed, the tray is out of reach (hidden once it has slid in), and named like the tab", () => {
+  const { win } = card(stored3({}));
+  const css = win.document.getElementById("kd-style").textContent;
+  assert.match(css, /\.kd-tray\{[^}]*visibility:hidden;transition:visibility 0s linear \.3s\}/);
+  assert.match(css, /\.kd-out \.kd-tray\{visibility:visible;transition-delay:0s\}/);
+  assert.match(css, /prefers-reduced-motion:reduce\)\{\.kd-rail,\.kd-pill,\.kd-tray\{transition:none\}/);
+  const tray = one(win.document.body, "kd-tray");
+  assert.deepStrictEqual([tray.attrs.role, tray.attrs["aria-label"]], ["group", "にわの タブ"]);
+});
+
+test("attach() needs an id; a press whose end never came doesn't leave the tab dead", () => {
+  const { win } = card(stored3({}));
+  for (const bad of [undefined, {}, { id: "" }, { id: 7 }]) assert.throws(() => win.EdgeDock.attach(bad), /id is required/);
+  assert.strictEqual(byClass(one(win.document.body, "kd-tray"), "kd-item").length, 1);
+  // a press, then a lost capture: no pointerup ever comes
+  tabOf(win).fire("pointerdown", { pointerId: 1, clientX: 350, clientY: 699 });
+  tabOf(win).fire("pointermove", { pointerId: 1, clientX: 350, clientY: 600 });
+  // the next press takes over: it drags, and a tap after it opens the tray
+  drag(win, 350, 600, [[350, 500]], "pointerup");
+  assert.ok(!docks(win)[0].classList.contains("kd-drag"));
+  tap(win);
+  assert.ok(isOpen(win));
 });
 
 test("a tap on the chip opens the garden and closes the tray; the dock hides while the garden is open", () => {
@@ -199,7 +286,7 @@ test("with reduced motion the tab snaps over in place, and nothing in the CSS sl
   assert.strictEqual(side(win), "left");
   assert.ok(!rail(win).classList.contains("kd-snap-left"));
   const css = win.document.getElementById("kd-style").textContent;
-  assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\.kd-rail,\.kd-pill\{transition:none\}\.kd-hint,\.kd-snap-right,\.kd-snap-left\{animation:none\}\}/);
+  assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\.kd-rail,\.kd-pill,\.kd-tray\{transition:none\}\.kd-hint,\.kd-snap-right,\.kd-snap-left\{animation:none\}\}/);
 });
 
 test("the place is kept for the next card, and kept inside a screen of another size", () => {
