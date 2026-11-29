@@ -33,13 +33,14 @@ function touch(root, d) {
   ["pointerdown", "pointerup"].forEach((type) => byClass(root, "kg-view")[0].on[type].forEach((f) =>
     f({ type, pointerId: 1, clientX: 200, clientY: 150, target })));
 }
-/** Mount a slot with data-kg `kg` and more data- attributes, as a card does; returns the slot. */
+/** Mount a slot with data-kg `kg` and more data- attributes, as a card does; returns the page's body (the chip goes
+ *  in the edge dock, the toast in the slot). */
 function mount(win, kg, data) {
   const slot = new Node("div");
   Object.assign(slot.dataset, { kg }, data);
   win.document.body.append(slot);
   win.KanpekiGarden.mount(slot);
-  return slot;
+  return win.document.body;
 }
 
 test("the two text tables have the same keys, each the same kind of thing; no Japanese in TEXT.en", () => {
