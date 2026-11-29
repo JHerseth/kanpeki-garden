@@ -20,8 +20,10 @@ coins buy plants and decorations for a pixel-art garden.
 4. Still in AnkiDroid: Settings > Advanced > turn on "localStorage in Study Screen" (under Workarounds).
    The garden keeps its save there; without it the garden won't open, and asks for this setting instead.
 
-5. Sync, then study on the phone: a coin chip shows in the bottom-right corner on the back of each card.
-   Tap it to open the garden.
+5. Sync, then study on the phone: a slim tab shows on the right edge of the screen on the back of each card.
+   Tap it, then the coin chip that slides out, to open the garden. Drag the tab to move it, up and down
+   or over to the left edge; it stays there on every card. 「タブを もとの ばしょに」 ("Put the tab back") in the
+   garden's settings puts it back.
 
 Good to know
 - The garden shows only in AnkiDroid's new study screen (AnkiDroid 2.23 or later), not in desktop Anki,
@@ -35,6 +37,7 @@ Good to know
   grow, wilt or die, and cards pay no coins until it's turned off.
 - To update, replace the media files with the new zip's; the garden's save is kept.
 - The version is shown at the bottom of the garden's settings.
+- For the coin chip in the bottom-right corner instead of the tab, add data-dock="off" to the <div id="kg" ...>.
 - For the garden in English, add data-lang="en" to the <div id="kg" ...> in the snippet you pasted:
   <div id="kg" data-kg="garden" data-lang="en" data-card="{{CardID}}"></div>
 

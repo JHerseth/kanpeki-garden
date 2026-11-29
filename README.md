@@ -38,7 +38,7 @@ Nothing to build: everything comes in a zip.
    ```
 4. In AnkiDroid (2.23 or later), turn on the new study screen: Settings → "New study screen", then the "New study screen" switch at the top of that page. It's off by default, and the garden shows only there (see [Where it shows](#where-it-shows)).
 5. In AnkiDroid, turn on Settings → Advanced → "localStorage in Study Screen" (under Workarounds). The garden keeps its save in that storage, so it lives on that phone only and isn't synced. Without it the garden won't open: it asks for this setting instead.
-6. Sync, and open a card's back on the phone: a coin chip shows in the bottom-right corner of the screen. Tap it to open the garden.
+6. Sync, and open a card's back on the phone: a slim tab shows on the right edge of the screen, near the bottom. Tap it, then the coin chip that slides out, to open the garden (see [The tab](#the-tab)).
 
 The zip's `INSTALL.txt` has the same steps.
 
@@ -48,13 +48,27 @@ The slot is the `<div id="kg">` in the snippet (the script mounts the first one 
 
 | Attribute | What it does |
 |---|---|
-| `data-kg="garden"` | The coin chip, which opens the garden (the default) |
+| `data-kg="garden"` | The coin chip, which opens the garden, in the tab on the screen's edge (the default) |
 | `data-kg="toast"` | Only a short "+1" on the card when it pays a coin; no chip, no garden |
 | `data-card="{{CardID}}"` | The card, so it pays one coin a day: the day starts at 04:00, as in Anki, and showing the answer again or undoing pays nothing. Without a card id the chip still shows but nothing pays |
 | `data-dev="1"` | Test controls in the garden's settings (「+100」 coins, and 「−1日」「+1日」 to move the garden's day). Only in a test profile's templates, never in the ones the player studies with |
 | `data-lang="en"` | The garden in English, item names too. Without it, or with any other value, it's in Japanese; the save is the same in both |
+| `data-dock="off"` | The coin chip in the screen's bottom-right corner, as before the tab, instead of in the tab |
 
 The garden draws its Japanese text in the Klee One font when the media folder has it as `_kleeone-regular.ttf` (it isn't in the zip); otherwise, and for English, in the phone's own font.
+
+### The tab
+
+The coin chip waits in a pull-out tab on the screen's edge, out of the card's way: a slim white tab with a small coin and three grip lines, a little see-through, on the right edge near the bottom at first.
+
+- **Tap** the tab and a tray slides out with the coin chip (the coins, and 「おやすみ中」 on vacation). Tap the chip to open the garden. A tap anywhere else on the card closes the tray, and it closes by itself after 5 seconds.
+- **A paying card** slides the chip out with its +1 for a moment, then tucks it back in.
+- **Drag** the tab to move it up or down its edge. Dragged past the middle of the screen, a bar lights up on the other edge, and let go there the tab moves over to it; on the left edge the tray opens to the right. A drag never opens the tray or the garden.
+- The tab stays where it was put on every card (this phone keeps the place in its localStorage), and stays on the screen when it's turned. The garden's settings have 「タブを もとの ばしょに」 ("Put the tab back"), which puts it back where it started.
+- With the phone's reduced-motion setting nothing slides: the tray and the tab change in place.
+- The tab is shared: another card game on the same card can put its own chip in the same tray (the garden's is the one next to the tab). It's `dock.js`, which the garden's script carries; see the top of that file.
+
+`data-dock="off"` on the slot keeps the old chip in the bottom-right corner instead.
 
 ### Where it shows
 
@@ -80,8 +94,9 @@ Replace the media files in `collection.media` with the new zip's and sync; the s
 | Path | What it is |
 |---|---|
 | `garden.js` | The game: one plain-JavaScript file, no dependencies |
+| `dock.js` | The tab on the screen's edge that holds the chip: plain JavaScript, knows nothing about the garden, so another card game can share it (its API is at the top of the file) |
 | `catalog.js` | Generated item data (names, prices, frames) |
-| `scripts/build_assets.py` | Builds `media/` from `art/`: the sprite atlas, the maps' backgrounds and `_garden.js` |
+| `scripts/build_assets.py` | Builds `media/` from `art/`: the sprite atlas, the maps' backgrounds and `_garden.js` (`catalog.js`, `dock.js` and `garden.js` in one file) |
 | `scripts/release.py` | Builds everything and makes the release zip in `dist/` |
 | `release/` | The zip's `template-snippet.html` and `INSTALL.txt` |
 | `art/` | Source art: the sprite sheet, the maps, stage-art strips and decorations (the maps besides home, strips and decorations in Git LFS) |
@@ -96,7 +111,7 @@ Replace the media files in `collection.media` with the new zip's and sync; the s
 ```sh
 python3 -m pip install -r requirements.txt   # Pillow and NumPy, once
 python3 scripts/build_assets.py        # everything: atlas, backgrounds, catalog.js, media/_garden.js
-python3 scripts/build_assets.py --js   # only media/_garden.js, after editing garden.js
+python3 scripts/build_assets.py --js   # only media/_garden.js, after editing garden.js or dock.js
 ```
 
 Needs Python 3 with Pillow and NumPy, and `git lfs pull` for the art. Either build's `_garden.js` reports its version as `dev`. To try a build on a phone, copy `media/`'s files into `collection.media` as in [Setup](#setup).
